@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+      - name: 单元与接口测试
+        run: python -m pytest -q
+      - name: 启动服务并检查健康接口
+        run: |
+          QY_SCHEDULER_ENABLED=0 uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/system/info > /dev/null
+          curl -fsS http://127.0.0.1:8000/ | grep -q "青河流域洪水预报系统"
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 构建镜像
+        run: docker build -t qy-flood:ci .
+      - name: 冒烟启动容器
+        run: |
+          docker run -d --name qy-flood-ci -p 8000:8000 -e QY_SCHEDULER_ENABLED=0 qy-flood:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/api/system/info
+          docker logs qy-flood-ci
+          docker rm -f qy-flood-ci
