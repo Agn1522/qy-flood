@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>青河流域洪水预报系统 · 工作台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">青</span>
+      <div>
+        <h1>青河流域洪水预报系统</h1>
+        <p>二期 · 洪水预报工作台</p>
+      </div>
+    </div>
+    <div class="top-meta" id="topMeta"></div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="nav">
+      <button class="nav-item active" data-view="overview"><span>01</span>运行概览</button>
+      <button class="nav-item" data-view="datasets"><span>02</span>数据质控</button>
+      <button class="nav-item" data-view="schemes"><span>03</span>预报方案</button>
+      <button class="nav-item" data-view="forecast"><span>04</span>起报与结果</button>
+      <button class="nav-item" data-view="alerts"><span>05</span>预警中心</button>
+      <div class="sidebar-foot">
+        <div class="mini-label">模型内核</div>
+        <div class="mini-value">三水源新安江 + 马斯京根</div>
+        <div class="mini-label">计算时段</div>
+        <div class="mini-value">6 h · 流域面积 2000 km²</div>
+      </div>
+    </nav>
+
+    <main class="main">
+      <!-- 概览 -->
+      <section class="view" id="view-overview">
+        <div class="section-head">
+          <div>
+            <h2>运行概览</h2>
+            <p>数据、方案、预报与预警的实时状态</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn ghost" data-act="run-now">立即执行定时起报</button>
+            <button class="btn" data-act="refresh">刷新</button>
+          </div>
+        </div>
+
+        <div class="stat-grid" id="statGrid"></div>
+
+        <div class="overview-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3>系统状态</h3>
+              <span class="pill" id="schedulerPill">调度器</span>
+            </div>
+            <div id="systemPanel" class="kv-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>最近预报</h3></div>
+            <div class="table-wrap compact">
+              <table id="recentRuns"><thead><tr>
+                <th>#</th><th>数据集</th><th>洪峰</th><th>等级</th><th>DC</th><th>时间</th>
+              </tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>需求覆盖对照</h3>
+            <span class="muted">必做 M1–M5 · 选做 O1–O4</span>
+          </div>
+          <div class="feature-grid" id="featureGrid"></div>
+        </div>
+      </section>
+
+      <!-- 数据质控 -->
+      <section class="view hidden" id="view-datasets">
+        <div class="section-head">
+          <div>
+            <h2>数据入库与质控</h2>
+            <p>缺测 / 负值 / 越界 / 乱序检查，修补全程留痕</p>
+          </div>
+          <div class="head-actions">
+            <input type="file" id="uploadInput" accept=".csv" hidden>
+            <button class="btn ghost" data-act="upload-dataset">上传 CSV</button>
+            <button class="btn" data-act="ingest-golden">导入黄金数据集</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="datasetTable"><thead><tr>
+              <th>编码</th><th>名称</th><th>时段数</th><th>质控问题</th><th>可疑时段</th>
+              <th>实测洪峰</th><th>入库时间</th><th>操作</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 方案 -->
+      <section class="view hidden" id="view-schemes">
+        <div class="section-head">
+          <div>
+            <h2>预报方案管理</h2>
+            <p>参数集版本化：修改参数自动生成新版本，历史可追溯</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" data-act="scheme-new">新建方案</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="schemeTable"><thead><tr>
+              <th>方案</th><th>版本</th><th>状态</th><th>来源</th>
+              <th>关键参数</th><th>创建时间</th><th>操作</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 起报 -->
+      <section class="view hidden" id="view-forecast">
+        <div class="section-head">
+          <div>
+            <h2>预报起报与结果管理</h2>
+            <p>一键/定时起报，过程线对比，可叠加实测流量</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn ghost" data-act="run-now">定时起报立即执行</button>
+            <button class="btn ghost" data-act="compare">对比所选</button>
+          </div>
+        </div>
+
+        <div class="card form-card">
+          <form id="forecastForm" class="forecast-form">
+            <label>数据集
+              <select id="fDataset" required></select>
+            </label>
+            <label>参数方案
+              <select id="fScheme"></select>
+            </label>
+            <label class="checkline">
+              <input type="checkbox" id="fCorrection"> 启用实时校正
+            </label>
+            <label>同化窗口（段）
+              <input type="number" id="fWindow" min="0" max="40" value="8">
+            </label>
+            <label class="grow">备注
+              <input type="text" id="fNote" placeholder="例如：演练 / 复盘">
+            </label>
+            <div class="form-actions">
+              <button class="btn" type="submit">一键起报</button>
+              <button class="btn secondary" type="button" data-act="ensemble">集合预报</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="runTable"><thead><tr>
+              <th class="w-check"></th><th>#</th><th>数据集</th><th>方案</th><th>类型</th>
+              <th>方式</th><th>洪峰</th><th>等级</th><th>DC</th><th>校正</th><th>时间</th><th>操作</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+
+        <div class="card chart-card" id="chartCard">
+          <div class="card-head">
+            <h3 id="chartTitle">过程线</h3>
+            <div class="legend" id="chartLegend"></div>
+          </div>
+          <div class="chart-host" id="chartHost">
+            <div class="empty">选择一条预报查看过程线</div>
+          </div>
+        </div>
+
+        <div id="runDetail"></div>
+      </section>
+
+      <!-- 预警 -->
+      <section class="view hidden" id="view-alerts">
+        <div class="section-head">
+          <div>
+            <h2>预警中心</h2>
+            <p>按警戒 500 m³/s、保证 900 m³/s 自动判别并推送</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn ghost" data-act="refresh">刷新</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table id="alertTable"><thead><tr>
+              <th>等级</th><th>数据集</th><th>洪峰/概率</th><th>消息</th><th>通道</th><th>时间</th><th>状态</th><th>操作</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="foot">青河流域洪水预报系统 · 二期交付 · 数据为教学虚拟数据</footer>
+    </main>
+  </div>
+
+  <div class="modal hidden" id="modal">
+    <div class="modal-mask" data-act="modal-close"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="modalTitle">详情</h3>
+        <button class="icon-btn" data-act="modal-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
