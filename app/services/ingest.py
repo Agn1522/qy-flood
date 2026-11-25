@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -167,7 +167,7 @@ def ingest_dataframe(db: Session, df: pd.DataFrame, code: str, name: str | None 
         thresholds=thresholds,
         qc_summary=jsonable(summary),
         notes=notes,
-        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        created_at=datetime.now(),
     )
     db.add(ds)
     db.flush()
@@ -228,5 +228,5 @@ def ingest_bytes(db: Session, content: bytes, filename: str, code: str | None = 
 
 
 def random_code(prefix: str = 'upload') -> str:
-    seed = datetime.now(timezone.utc).isoformat()
+    seed = datetime.now().isoformat()
     return f'{prefix}-{hashlib.sha1(seed.encode()).hexdigest()[:8]}'

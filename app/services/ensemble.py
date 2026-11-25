@@ -1,4 +1,4 @@
-"""O3 集合预报：多情景并行模拟 + 置信区间 + 超警概率。"""
+﻿"""O3 集合预报：多情景并行模拟 + 置信区间 + 超警概率。"""
 from __future__ import annotations
 
 import time
@@ -17,7 +17,7 @@ from app.services.schemes import get_active, get_scheme
 from app.services.util import jsonable
 from core.adapter import (ensemble_metrics, evaluate_output, params_from_dict,
                           run_ensemble, water_level)
-from db.models import Dataset, ForecastRun, RunStep, Scenario, utcnow
+from db.models import Dataset, ForecastRun, RunStep, Scenario, now_local
 
 
 def list_scenarios(db: Session, dataset_id: int) -> List[Scenario]:
@@ -65,7 +65,7 @@ def create_ensemble(db: Session, dataset_id: int, scheme_id: Optional[int] = Non
         correction_enabled=bool(correction_enabled), correction_window=window,
         input_hash=snapshot['series_hash'], snapshot=jsonable(snapshot),
         status='running', operator=operator, note=note,
-        created_at=utcnow(), finished_at=utcnow(),
+        created_at=now_local(), finished_at=now_local(),
     )
     db.add(run)
     db.flush()
@@ -107,7 +107,7 @@ def create_ensemble(db: Session, dataset_id: int, scheme_id: Optional[int] = Non
     }
 
     run.status = 'success'
-    run.finished_at = utcnow()
+    run.finished_at = now_local()
     run.duration_ms = duration_ms
     run.metrics = jsonable(metrics)
     run.lead_metrics = jsonable(lead)

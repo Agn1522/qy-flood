@@ -1,4 +1,4 @@
-"""M2 预报流水线（手动/定时）与 M5 输入快照。"""
+﻿"""M2 预报流水线（手动/定时）与 M5 输入快照。"""
 from __future__ import annotations
 
 import time
@@ -18,7 +18,7 @@ from core.adapter import (ForecastOutput, classify_level, compare_metrics,
                           evaluate_output, params_from_dict, series_hash,
                           simulate_forecast, water_level)
 from core.xaj.data import AREA_KM2, DT_H, U_CONV
-from db.models import Dataset, ForecastRun, ParamSet, RunStep, utcnow
+from db.models import Dataset, ForecastRun, ParamSet, RunStep, now_local
 
 INITIAL_KEYS = ['WU0', 'WL0', 'WD0', 'S0', 'QS0', 'QI0', 'QG0']
 
@@ -99,7 +99,7 @@ def create_forecast(db: Session, dataset_id: int, scheme_id: Optional[int] = Non
         correction_enabled=bool(correction_enabled), correction_window=window,
         input_hash=snapshot['series_hash'], snapshot=jsonable(snapshot),
         status='running', operator=operator, note=note,
-        created_at=utcnow(), finished_at=utcnow(),
+        created_at=now_local(), finished_at=now_local(),
     )
     db.add(run)
     db.flush()
@@ -151,7 +151,7 @@ def create_forecast(db: Session, dataset_id: int, scheme_id: Optional[int] = Non
     }
 
     run.status = 'success'
-    run.finished_at = utcnow()
+    run.finished_at = now_local()
     run.duration_ms = duration_ms
     run.metrics = jsonable(metrics)
     run.lead_metrics = jsonable(lead)

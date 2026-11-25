@@ -64,7 +64,7 @@
 - 服务端：Python 3.12，FastAPI + Uvicorn，SQLite 单文件；
 - 容器：`python:3.12-slim`，端口 8000，数据卷 `qy-data`；
 - 客户端：现代浏览器（Chrome/Edge/Firefox），无需联网加载外部资源；
-- 时区：业务时间按 Asia/Shanghai；数据库时间统一存 UTC naive。
+- 时区：业务时间与数据库时间统一按 Asia/Shanghai 本地时间存储，容器通过 `TZ` 设置。
 
 ### 2.4 设计约束
 

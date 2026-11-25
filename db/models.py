@@ -1,10 +1,10 @@
 """ORM 模型：数据入库、方案版本、预报运行、预警与操作留痕。
 
-时间统一存为 UTC 的 naive datetime，接口层再按需格式化，避免 SQLite 时区歧义。
+时间统一存为本地业务时间（Asia/Shanghai）的 naive datetime，与观测时段保持同一时间轴。
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import List, Optional
 
 from sqlalchemy import (Boolean, DateTime, Float, ForeignKey, Integer, JSON,
@@ -12,8 +12,8 @@ from sqlalchemy import (Boolean, DateTime, Float, ForeignKey, Integer, JSON,
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
-def utcnow() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+def now_local() -> datetime:
+    return datetime.now()
 
 
 class Base(DeclarativeBase):
@@ -36,7 +36,7 @@ class Dataset(Base):
     thresholds: Mapped[dict] = mapped_column(JSON, default=dict)
     qc_summary: Mapped[dict] = mapped_column(JSON, default=dict)
     notes: Mapped[str] = mapped_column(Text, default='')
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local)
 
     observations: Mapped[List['Observation']] = relationship(
         back_populates='dataset', order_by='Observation.step',
@@ -81,7 +81,7 @@ class ParamSet(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     source: Mapped[str] = mapped_column(String(64), default='manual')
     notes: Mapped[str] = mapped_column(Text, default='')
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local)
 
 
 class Scenario(Base):
@@ -122,8 +122,8 @@ class ForecastRun(Base):
     operator: Mapped[str] = mapped_column(String(64), default='operator')
     note: Mapped[str] = mapped_column(Text, default='')
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
-    finished_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local, index=True)
+    finished_at: Mapped[datetime] = mapped_column(DateTime, default=now_local)
 
     steps: Mapped[List['RunStep']] = relationship(
         back_populates='run', order_by='RunStep.step', cascade='all, delete-orphan')
@@ -168,7 +168,7 @@ class Alert(Base):
     message: Mapped[str] = mapped_column(Text, default='')
     channel: Mapped[str] = mapped_column(String(32), default='console')
     delivery: Mapped[str] = mapped_column(String(32), default='logged')
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local, index=True)
     acked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     ack_by: Mapped[str] = mapped_column(String(64), default='')
 
@@ -180,7 +180,7 @@ class AuditLog(Base):
     __tablename__ = 'audit_logs'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=now_local, index=True)
     actor: Mapped[str] = mapped_column(String(64), default='system')
     action: Mapped[str] = mapped_column(String(64), index=True)
     object_type: Mapped[str] = mapped_column(String(32), index=True)

@@ -76,12 +76,12 @@ def create_alert(db: Session, run, peak: float, thresholds: Dict[str, Any],
 
 
 def ack_alert(db: Session, alert_id: int, actor: str = 'operator'):
-    from datetime import datetime, timezone
+    from datetime import datetime
     from db.models import Alert
     alert = db.get(Alert, alert_id)
     if alert is None:
         raise LookupError(f'预警 {alert_id} 不存在')
-    alert.acked_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    alert.acked_at = datetime.now()
     alert.ack_by = actor
     log_action(db, actor, 'alert.ack', 'alert', str(alert.id),
                {'level': alert.level}, commit=False)
