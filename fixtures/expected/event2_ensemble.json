@@ -1,0 +1,15 @@
+{
+  "dataset": "event2",
+  "purpose": "集合基准",
+  "scenarios": 15,
+  "peak_median": 926.213,
+  "p_warn": 0.8,
+  "p_guar": 0.5333,
+  "level": "超保证",
+  "peak_p10": 425.785,
+  "peak_p90": 1377.987,
+  "highlights": {
+    "S07": "超保证",
+    "S09": "超警戒"
+  }
+}

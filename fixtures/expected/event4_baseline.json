@@ -1,0 +1,23 @@
+{
+  "dataset": "event4",
+  "purpose": "检验场",
+  "params_source": "results/calibrated.json",
+  "baseline": {
+    "DC": 0.9906669970510777,
+    "RMSE": 10.99707014952525,
+    "peak_obs": 403.0,
+    "peak_sim": 396.64058358697025,
+    "peak_err_pct": -1.5780189610495654,
+    "peak_lead_steps": 0,
+    "depth_obs": 30.59532,
+    "depth_sim": 33.33835570315805
+  },
+  "correction_window": 8,
+  "corrected": {
+    "DC": 0.9903006454464586,
+    "RMSE": 12.033627575630438,
+    "peak_sim": 396.1384189757031,
+    "n": 32
+  },
+  "factor": 0.9125
+}
