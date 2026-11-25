@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行期数据与日志
+data/
+logs/
+*.db
+*.sqlite3
+
+# 测试与工具缓存
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 本地环境
+.env
+.idea/
+.vscode/
+.DS_Store
