@@ -252,4 +252,4 @@ REST + JSON，同一 FastAPI 应用同时提供静态工作台。所有时间返
 - 观测流量含约 3% 噪声，精度评价以 DC/RMSE 为主；
 - 系统为单实例部署，SQLite 写入串行；高并发场景需替换为 PostgreSQL；
 - 预警 Webhook 接收端由使用方提供，系统仅负责投递与记录结果；
-- 本机无 Docker，镜像构建在 CI 中执行，运行时验证使用本机 Uvicorn。
+- 本机无 Docker，镜像构建与容器冒烟任务已配置在 GitHub Actions 中（未在本机执行），运行时验证使用本机 Uvicorn。
