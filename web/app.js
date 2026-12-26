@@ -6,6 +6,9 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   const LEVEL_CLASS = { '正常': 'normal', '超警戒': 'warn', '超保证': 'guar' };
+  const ISSUE_CLASS = { pending: 'warn', issued: 'info', published: 'normal' };
+  const ISSUE_LABEL = { pending: '待签发', issued: '已签发', published: '已发布' };
+  const QC_SOURCE = { ingest: '入库即时', scheduled: '定时巡检', manual: '手动巡检' };
   const COLORS = ['#0b6e8a', '#0f8b74', '#b97200', '#7b4fa0', '#a4432f'];
   const PARAMS = [
     ['K', '蒸发折算系数', '-'], ['WUM', '上层张力水', 'mm'], ['WLM', '下层张力水', 'mm'],
@@ -17,7 +20,7 @@
   ];
 
   const state = {
-    info: null, datasets: [], schemes: [], runs: [], alerts: [],
+    info: null, datasets: [], schemes: [], runs: [], alerts: [], qcAlerts: [],
     selectedRun: null, compare: new Set(), view: 'overview', runDetail: null,
   };
 
@@ -63,6 +66,11 @@
     return `<span class="badge ${LEVEL_CLASS[level] || 'gray'}">${esc(level)}</span>`;
   }
 
+  function issueBadge(status) {
+    const s = status || 'pending';
+    return `<span class="badge ${ISSUE_CLASS[s] || 'gray'}">${ISSUE_LABEL[s] || esc(s)}</span>`;
+  }
+
   let toastTimer = null;
   function toast(message, isError = false) {
     const el = $('#toast');
@@ -80,18 +88,20 @@
 
   /* ---------------- 数据加载与渲染 ---------------- */
   async function loadAll(preserve = true) {
-    const [info, datasets, schemes, runs, alerts] = await Promise.all([
+    const [info, datasets, schemes, runs, alerts, qcAlerts] = await Promise.all([
       api('/api/system/info'),
       api('/api/datasets'),
       api('/api/schemes'),
       api('/api/forecasts?limit=80'),
       api('/api/alerts?limit=80'),
+      api('/api/qc-alerts?limit=80'),
     ]);
     state.info = info;
     state.datasets = datasets.items;
     state.schemes = schemes.items;
     state.runs = runs.items;
     state.alerts = alerts.items;
+    state.qcAlerts = qcAlerts.items;
     const valid = new Set(state.runs.map((r) => r.id));
     [...state.compare].forEach((id) => { if (!valid.has(id)) state.compare.delete(id); });
 
@@ -101,6 +111,7 @@
     renderSchemes();
     renderRuns();
     renderAlerts();
+    renderQcAlerts();
     populateForms(preserve);
   }
 
@@ -113,7 +124,7 @@
     $('#topMeta').innerHTML = [
       `<span class="meta-chip"><span class="dot"></span>方案 <b>${esc(sch ? sch.name + ' v' + sch.version : '未激活')}</b></span>`,
       `<span class="meta-chip"><span class="${dotClass}"></span>定时起报 <b>${esc(sched.cron || '—')}</b></span>`,
-      `<span class="meta-chip">预报 <b>${counts.runs || 0}</b> · 预警 <b>${counts.unacked_alerts || 0}</b></span>`,
+      `<span class="meta-chip">预报 <b>${counts.runs || 0}</b> · 待签发 <b>${counts.runs_pending_issue || 0}</b> · 预警 <b>${counts.unacked_alerts || 0}</b> · 质控告警 <b>${counts.unacked_qc_alerts || 0}</b></span>`,
     ].join('');
     const pill = $('#schedulerPill');
     if (pill) {
@@ -129,7 +140,7 @@
     $('#statGrid').innerHTML = [
       `<div class="stat"><div class="label">数据集</div><div class="value">${counts.datasets || 0}</div><div class="sub">已入库并完成质控</div></div>`,
       `<div class="stat teal"><div class="label">预报运行</div><div class="value">${counts.runs || 0}</div><div class="sub">含单场与集合预报</div></div>`,
-      `<div class="stat warn"><div class="label">未确认预警</div><div class="value">${counts.unacked_alerts || 0}</div><div class="sub">共 ${counts.alerts || 0} 条预警</div></div>`,
+      `<div class="stat warn"><div class="label">未确认预警</div><div class="value">${counts.unacked_alerts || 0}</div><div class="sub">共 ${counts.alerts || 0} 条预警 · 质控告警 ${counts.unacked_qc_alerts || 0} 条待确认</div></div>`,
       `<div class="stat"><div class="label">当前方案</div><div class="value" style="font-size:20px;margin-top:10px">${esc(active ? active.name : '未激活')}</div><div class="sub">${active ? '版本 v' + active.version : '请先在方案页激活'}</div></div>`,
     ].join('');
 
@@ -163,6 +174,11 @@
       ['O2', '预警推送', '超警判别、概率预警、控制台/Webhook'],
       ['O3', '集合预报', '15 情景并行、P10–P90 区间、超警概率'],
       ['O4', 'Web 工作台', '本页面：数据、方案、预报、预警一体化'],
+      ['UC1', '制作洪水预报', '选方案 → 载入雨情 → 计算 → 查看过程线'],
+      ['UC2', '签发预报产品', '复核 → 签发 → 生成产品 → 发布并留痕'],
+      ['UC3', '历史场次复盘', '回放重算、多场对比、导出误差分析 CSV'],
+      ['UC4', '管理模型与参数', '参数集版本化、绑定方案、切换与回滚'],
+      ['UC5', '数据质量巡检', '定时质控、缺测异常告警值班群、确认闭环'],
     ].map(([tag, title, desc]) => `
       <div class="feature"><span class="tick">✓</span><div><b>${tag} · ${title}</b><small>${desc}</small></div></div>`).join('');
   }
@@ -213,6 +229,13 @@
     const tbody = $('#runTable tbody');
     tbody.innerHTML = state.runs.length ? state.runs.map((r) => {
       const checked = state.compare.has(r.id) ? 'checked' : '';
+      const status = r.issue_status || 'pending';
+      const issueBtn = status === 'pending'
+        ? `<button class="btn small" data-act="issue" data-id="${r.id}">签发</button>`
+        : (status === 'issued'
+          ? `<button class="btn small" data-act="publish" data-id="${r.id}">发布</button>
+             <button class="btn ghost small" data-act="product" data-id="${r.id}">产品</button>`
+          : `<button class="btn ghost small" data-act="product" data-id="${r.id}">产品</button>`);
       return `<tr class="${state.selectedRun === r.id ? 'selected' : ''}">
         <td><input type="checkbox" data-act="toggle-compare" data-id="${r.id}" ${checked}></td>
         <td>#${r.id}</td>
@@ -220,6 +243,7 @@
         <td>${esc(r.scheme_name)} <span class="muted">v${r.scheme_version}</span></td>
         <td>${r.kind === 'ensemble' ? '<span class="badge info">集合</span>' : '<span class="badge gray">单场</span>'}</td>
         <td>${r.mode === 'scheduled' ? '定时' : '手动'}</td>
+        <td>${issueBadge(status)}</td>
         <td class="num">${fmt(r.peak)}</td>
         <td>${levelBadge(r.level)}</td>
         <td class="num">${fmt(r.DC, 3)}</td>
@@ -228,9 +252,10 @@
         <td><div class="inline-actions">
           <button class="btn ghost small" data-act="open-run" data-id="${r.id}">过程线</button>
           <button class="btn ghost small" data-act="replay" data-id="${r.id}">回放</button>
+          ${issueBtn}
         </div></td>
       </tr>`;
-    }).join('') : '<tr class="empty-row"><td colspan="12">暂无预报</td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="13">暂无预报</td></tr>';
 
     const compareBtn = $('[data-act="compare"]');
     if (compareBtn) compareBtn.textContent = `对比所选${state.compare.size ? `（${state.compare.size}）` : ''}`;
@@ -244,12 +269,29 @@
         <td>${esc(a.dataset_code)}</td>
         <td class="num">${a.p_guar !== null && a.p_guar !== undefined ? `${fmt(a.peak)} / 超保 ${Math.round(a.p_guar * 100)}%` : fmt(a.peak)}</td>
         <td class="wrap">${esc(a.message)}</td>
-        <td>${esc(a.channel)} · ${esc(a.delivery)}</td>
+        <td>${esc(a.channel)} · ${esc(a.delivery)}<br><span class="muted">${a.published ? '已发布' : '待签发发布'}</span></td>
         <td>${shortTime(a.created_at)}</td>
         <td>${a.acked ? `<span class="badge normal">已确认</span>` : '<span class="badge warn">待确认</span>'}</td>
         <td>${a.acked ? `<span class="muted">${esc(a.ack_by || '')}</span>` :
           `<button class="btn small" data-act="alert-ack" data-id="${a.id}">确认</button>`}</td>
       </tr>`).join('') : '<tr class="empty-row"><td colspan="8">暂无预警</td></tr>';
+  }
+
+  function renderQcAlerts() {
+    const tbody = $('#qcAlertTable tbody');
+    if (!tbody) return;
+    tbody.innerHTML = state.qcAlerts.length ? state.qcAlerts.map((a) => `
+      <tr>
+        <td><b>${esc(a.dataset_code)}</b></td>
+        <td class="num"><span class="badge warn">${a.issues_total} 处</span></td>
+        <td class="wrap">${esc(a.message)}</td>
+        <td>${esc(QC_SOURCE[a.source] || a.source)}</td>
+        <td>${esc(a.channel)} · ${esc(a.delivery)}</td>
+        <td>${shortTime(a.created_at)}</td>
+        <td>${a.acked ? `<span class="badge normal">已确认</span>` : '<span class="badge warn">待确认</span>'}</td>
+        <td>${a.acked ? `<span class="muted">${esc(a.ack_by || '')}</span>` :
+          `<button class="btn small" data-act="qc-ack" data-id="${a.id}">确认</button>`}</td>
+      </tr>`).join('') : '<tr class="empty-row"><td colspan="8">暂无数据质量告警</td></tr>';
   }
 
   function populateForms(preserve) {
@@ -409,6 +451,7 @@
     const m = run.metrics || {};
     const corr = m.correction || {};
     const isEns = run.kind === 'ensemble';
+    const issueStatus = run.issue_status || 'pending';
     const rows = [
       ['数据集', esc(run.dataset_code)],
       ['参数方案', `${esc(run.scheme_name)} v${run.scheme_version}`],
@@ -416,6 +459,9 @@
       ['操作人', esc(run.operator)],
       ['创建时间', shortTime(run.created_at)],
       ['计算耗时', `${run.duration_ms} ms`],
+      ['签发状态', `${issueBadge(issueStatus)}${run.issued_by ? ` <span class="muted">${esc(run.issued_by)} · ${shortTime(run.issued_at)}</span>` : ''}`],
+      ['产品编号', run.product_no ? `<span class="code" style="display:inline-block;padding:2px 6px">${esc(run.product_no)}</span>` : '—'],
+      ...(run.published_at ? [['发布留痕', `${esc(run.published_by)} · ${shortTime(run.published_at)}`]] : []),
       ['输入指纹', `<span class="code" style="display:inline-block;padding:2px 6px">${esc((run.input_hash || '').slice(0, 16))}…</span>`],
     ];
     const acc = [
@@ -426,9 +472,16 @@
       ['预报水位', `${fmt(m.Z, 2)} m`],
       ['预警等级', levelBadge(m.level)],
     ];
+    const issueBtns = [
+      `<button class="btn ghost small" data-act="replay" data-id="${run.id}">回放校验</button>`,
+      `<a class="btn ghost small" href="/api/forecasts/${run.id}/error-analysis?format=csv">导出误差分析</a>`,
+      issueStatus === 'pending' ? `<button class="btn small" data-act="issue" data-id="${run.id}">签发</button>` : '',
+      issueStatus === 'issued' ? `<button class="btn small" data-act="publish" data-id="${run.id}">发布</button>` : '',
+      issueStatus !== 'pending' ? `<button class="btn ghost small" data-act="product" data-id="${run.id}">查看产品</button>` : '',
+    ].filter(Boolean).join(' ');
     let html = '<div class="detail-grid">';
     html += `<div class="card"><div class="card-head"><h3>运行信息</h3>
-      <button class="btn ghost small" data-act="replay" data-id="${run.id}">回放校验</button></div>
+      <div class="inline-actions">${issueBtns}</div></div>
       ${rows.map(([k, v]) => `<div class="metric-row"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
     html += `<div class="card"><div class="card-head"><h3>精度与等级</h3>${levelBadge(m.level)}</div>
       ${acc.map(([k, v]) => `<div class="metric-row"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
@@ -657,6 +710,48 @@
     }
   }
 
+  async function openProduct(id) {
+    try {
+      const p = await api(`/api/forecasts/${id}/product`);
+      const r = p.result || {};
+      const alerts = p.alerts || [];
+      const steps = (p.steps || []).slice(0, 8);
+      const html = `
+        <div class="verify ok"><span class="big">✓</span>
+          <div><b>预报产品 ${esc(p.product_no)}</b><br>
+          状态：${esc(p.status_label)} · 签发人 ${esc(p.issued_by)} · 签发时间 ${esc(p.issued_at)}
+          ${p.published_at ? `· 发布人 ${esc(p.published_by)} · 发布时间 ${esc(p.published_at)}` : '· 尚未发布'}</div></div>
+        <h4>产品要素（结果 + 签发人 + 时间）</h4>
+        <div class="kv-list">
+          <dt>产品编号</dt><dd><span class="code">${esc(p.product_no)}</span></dd>
+          <dt>数据集</dt><dd>${esc(p.dataset.code)} · ${esc(p.dataset.name)}</dd>
+          <dt>参数方案</dt><dd>${esc(p.scheme.name)} v${p.scheme.version}</dd>
+          <dt>起报方式</dt><dd>${p.kind === 'ensemble' ? '集合预报' : '单场预报'} · ${p.mode === 'scheduled' ? '定时起报' : '手动起报'}</dd>
+          <dt>预报洪峰</dt><dd>${fmt(r.peak)} m³/s（${esc(r.peak_time || '—')}）</dd>
+          <dt>等级 / 水位</dt><dd>${esc(r.level || '—')} · ${fmt(r.Z, 2)} m</dd>
+          <dt>DC / RMSE</dt><dd>${fmt(r.DC, 3)} / ${fmt(r.RMSE, 2)} m³/s</dd>
+          <dt>签发备注</dt><dd>${esc(p.issue_note || '—')}</dd>
+          <dt>输入指纹</dt><dd><span class="code">${esc(p.input_hash)}</span></dd>
+        </div>
+        <h4>关联预警</h4>
+        ${alerts.length ? `<div class="table-wrap"><table><thead><tr>
+          <th>等级</th><th>洪峰</th><th>消息</th><th>通道</th><th>发布状态</th></tr></thead><tbody>
+          ${alerts.map((a) => `<tr><td>${levelBadge(a.level)}</td><td class="num">${fmt(a.peak)}</td>
+            <td class="wrap">${esc(a.message)}</td><td>${esc(a.channel)} · ${esc(a.delivery)}</td>
+            <td>${a.published ? '<span class="badge normal">已发布</span>' : '<span class="badge warn">待发布</span>'}</td></tr>`).join('')}
+          </tbody></table></div>` : '<div class="muted">本次预报洪峰未超警戒，无关联预警。</div>'}
+        <h4>过程线（前 8 段）</h4>
+        <div class="table-wrap"><table><thead><tr>
+          <th>时段</th><th>时间</th><th>面雨量(mm)</th><th>实测(m³/s)</th><th>预报(m³/s)</th>
+          </tr></thead><tbody>${steps.map((s) => `<tr><td>${s.step}</td><td>${esc(s.time)}</td>
+            <td class="num">${fmt(s.p, 2)}</td><td class="num">${fmt(s.q_obs)}</td><td class="num">${fmt(s.q_corr)}</td></tr>`).join('')}
+          </tbody></table></div>`;
+      openModal(`预报产品 · 预报 #${id}`, html);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
   /* ---------------- 动作 ---------------- */
   async function submitForecast(event) {
     event.preventDefault();
@@ -753,6 +848,61 @@
     }
   }
 
+  async function ackQcAlert(id) {
+    try {
+      await api(`/api/qc-alerts/${id}/ack`, {
+        method: 'POST', body: JSON.stringify({ actor: 'web 值班员' }),
+      });
+      toast('质控告警已确认');
+      await loadAll();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function qcPatrolNow() {
+    try {
+      const data = await api('/api/system/qc-patrol/run-now', { method: 'POST' });
+      toast(`质控巡检完成：扫描 ${data.scanned} 个数据集，新增告警 ${data.created_count} 条`);
+      await loadAll();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function issueRun(id) {
+    const actor = window.prompt('签发人（值班长）', '值班长');
+    if (actor === null) return;
+    if (!actor.trim()) {
+      toast('签发人不能为空', true);
+      return;
+    }
+    try {
+      const run = await api(`/api/forecasts/${id}/issue`, {
+        method: 'POST', body: JSON.stringify({ actor: actor.trim(), note: '' }),
+      });
+      toast(`已签发 #${run.id} · 产品编号 ${run.product_no}`);
+      await loadAll();
+      await showRun(run.id);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function publishRun(id) {
+    try {
+      const run = await api(`/api/forecasts/${id}/publish`, {
+        method: 'POST', body: JSON.stringify({ actor: '值班长' }),
+      });
+      toast(`已发布 #${run.id} · 签发发布留痕完成`);
+      await loadAll();
+      await showRun(run.id);
+      setView('forecast');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
   async function ingestGolden() {
     try {
       const data = await api('/api/datasets/ingest-golden', {
@@ -809,10 +959,15 @@
           break;
         }
         case 'qc': await openQc(id); break;
+        case 'qc-patrol': await qcPatrolNow(); break;
         case 'open-run': await showRun(id); break;
         case 'compare': await compareSelected(); break;
         case 'replay': await openReplay(id); break;
+        case 'issue': await issueRun(id); break;
+        case 'publish': await publishRun(id); break;
+        case 'product': await openProduct(id); break;
         case 'alert-ack': await ackAlert(id); break;
+        case 'qc-ack': await ackQcAlert(id); break;
         case 'modal-close': closeModal(); break;
         case 'toggle-compare': {
           if (el.checked) state.compare.add(id); else state.compare.delete(id);

@@ -50,3 +50,12 @@ class AckRequest(BaseModel):
 
 class ReplayRequest(BaseModel):
     actor: str = 'operator'
+
+
+class IssueRequest(BaseModel):
+    actor: str = Field(min_length=1, max_length=64, description='签发人（值班长）')
+    note: str = ''
+
+
+class PublishRequest(BaseModel):
+    actor: str = Field(min_length=1, max_length=64, default='值班长')

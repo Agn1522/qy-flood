@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from db.models import (Alert, AuditLog, Dataset, ForecastRun, Observation,
-                       ParamSet, RunStep, Scenario)
+                       ParamSet, QcAlert, RunStep, Scenario)
 
 
 def _dt(v) -> str | None:
@@ -62,9 +62,21 @@ def alert_dict(a: Alert) -> Dict[str, Any]:
         'id': a.id, 'run_id': a.run_id, 'dataset_code': a.dataset_code,
         'level': a.level, 'peak': a.peak, 'warn_q': a.warn_q, 'guar_q': a.guar_q,
         'p_guar': a.p_guar, 'message': a.message, 'channel': a.channel,
-        'delivery': a.delivery, 'created_at': _dt(a.created_at),
+        'delivery': a.delivery, 'published': bool(a.published),
+        'published_at': _dt(a.published_at), 'created_at': _dt(a.created_at),
         'acked_at': _dt(a.acked_at), 'ack_by': a.ack_by,
         'acked': a.acked_at is not None,
+    }
+
+
+def qc_alert_dict(a: QcAlert) -> Dict[str, Any]:
+    return {
+        'id': a.id, 'dataset_id': a.dataset_id, 'dataset_code': a.dataset_code,
+        'issues_total': a.issues_total, 'flagged_steps': a.flagged_steps,
+        'by_type': a.by_type, 'message': a.message, 'channel': a.channel,
+        'delivery': a.delivery, 'source': a.source,
+        'created_at': _dt(a.created_at), 'acked_at': _dt(a.acked_at),
+        'ack_by': a.ack_by, 'acked': a.acked_at is not None,
     }
 
 
@@ -83,6 +95,12 @@ def run_brief(run: ForecastRun) -> Dict[str, Any]:
         'created_at': _dt(run.created_at),
         'duration_ms': run.duration_ms,
         'alert_level': m.get('alert_level'),
+        'issue_status': run.issue_status or 'pending',
+        'issued_by': run.issued_by,
+        'issued_at': _dt(run.issued_at),
+        'product_no': run.product_no,
+        'published_by': run.published_by,
+        'published_at': _dt(run.published_at),
     }
 
 
@@ -92,6 +110,7 @@ def run_detail(run: ForecastRun) -> Dict[str, Any]:
         'metrics': run.metrics,
         'lead_metrics': run.lead_metrics,
         'input_hash': run.input_hash,
+        'issue_note': run.issue_note,
         'snapshot_options': (run.snapshot or {}).get('options', {}),
         'steps': [step_dict(s) for s in run.steps],
         'alerts': [alert_dict(a) for a in run.alerts],

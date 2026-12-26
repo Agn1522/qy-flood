@@ -4,13 +4,16 @@ from __future__ import annotations
 from typing import List
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from app.schemas import EnsembleCreate, ForecastCreate, ReplayRequest
+from app.schemas import (EnsembleCreate, ForecastCreate, IssueRequest,
+                         PublishRequest, ReplayRequest)
 from app.serializers import run_brief, run_detail, step_dict
 from app.services import ensemble as ensemble_svc
+from app.services import error_analysis as ea_svc
 from app.services import forecast as fc
+from app.services import issue as issue_svc
 from app.services.replay import replay_run
 from db.models import Dataset, ForecastRun
 from db.session import get_db
@@ -145,3 +148,53 @@ def replay_post(run_id: int, payload: ReplayRequest, db: Session = Depends(get_d
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post('/{run_id}/issue', summary='复核签发预报产品（UC2 值班长签发）')
+def issue_forecast(run_id: int, payload: IssueRequest, db: Session = Depends(get_db)):
+    try:
+        run = issue_svc.issue_run(db, run_id, actor=payload.actor, note=payload.note)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except issue_svc.IssueStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return run_detail(run)
+
+
+@router.post('/{run_id}/publish', summary='发布预报产品（UC2 未签发不可发布）')
+def publish_forecast(run_id: int, payload: PublishRequest, db: Session = Depends(get_db)):
+    try:
+        run = issue_svc.publish_run(db, run_id, actor=payload.actor)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except issue_svc.IssueStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return run_detail(run)
+
+
+@router.get('/{run_id}/product', summary='查看预报产品（UC2 结果+签发人+时间）')
+def get_product(run_id: int, db: Session = Depends(get_db)):
+    try:
+        return issue_svc.build_product(db, run_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except issue_svc.IssueStateError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get('/{run_id}/error-analysis', summary='复盘误差分析，可导出 CSV（UC3）')
+def error_analysis(run_id: int, format: str = Query(default='json', pattern='^(json|csv)$'),
+                   db: Session = Depends(get_db)):
+    try:
+        if format == 'csv':
+            content = ea_svc.export_csv(db, run_id)
+            return Response(
+                content=content, media_type='text/csv; charset=utf-8',
+                headers={'Content-Disposition':
+                         f'attachment; filename="error_analysis_run{run_id}.csv"'},
+            )
+        return ea_svc.analyze_run(db, run_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

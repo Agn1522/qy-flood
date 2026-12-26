@@ -23,6 +23,10 @@ AUTO_DATASET_CODE = os.getenv('QY_AUTO_DATASET', 'event2')
 AUTO_SCHEME_NAME = os.getenv('QY_AUTO_SCHEME', '一期率定方案')
 AUTO_CORRECTION_WINDOW = int(os.getenv('QY_AUTO_CORRECTION_WINDOW', '8'))
 
+# UC5 数据质量巡检（每 5 分钟自动巡检一次，入库时即时检查）
+QC_PATROL_ENABLED = os.getenv('QY_QC_PATROL_ENABLED', '1') != '0'
+QC_PATROL_MINUTES = int(os.getenv('QY_QC_PATROL_MINUTES', '5'))
+
 # O2 通知：控制台日志始终可用；配置 webhook 后额外推送
 WEBHOOK_URL = os.getenv('QY_WEBHOOK_URL', '')
 ALERT_WARN_Q = 500.0

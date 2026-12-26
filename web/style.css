@@ -126,6 +126,7 @@ p { margin: 0; }
 .btn.danger:hover { background: var(--danger-bg); }
 .btn.small { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .icon-btn {
   border: 0; background: #eff4f6; width: 30px; height: 30px; border-radius: 8px;
   font-size: 18px; line-height: 1; color: var(--ink-2); cursor: pointer;

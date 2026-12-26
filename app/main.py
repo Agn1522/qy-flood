@@ -8,7 +8,8 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.routers import alerts, datasets, forecasts, scenarios, schemes, system
+from app.routers import (alerts, datasets, forecasts, qc_alerts, scenarios,
+                         schemes, system)
 from app.services.bootstrap import seed_if_empty
 from app.services.scheduler import shutdown_scheduler, start_scheduler
 from db.session import SessionLocal, init_db
@@ -40,7 +41,7 @@ def create_app() -> FastAPI:
                     '方案版本化、全流程留痕，以及实时校正/预警推送/集合预报/Web 工作台。',
         lifespan=lifespan,
     )
-    for module in (system, datasets, schemes, forecasts, alerts, scenarios):
+    for module in (system, datasets, schemes, forecasts, alerts, qc_alerts, scenarios):
         app.include_router(module.router)
 
     if config.WEB_DIR.exists():

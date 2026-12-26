@@ -82,6 +82,44 @@
         }
       }
     },
+    "/api/system/qc-patrol": {
+      "get": {
+        "tags": [
+          "系统"
+        ],
+        "summary": "数据质量巡检状态（UC5）",
+        "operationId": "get_qc_patrol_api_system_qc_patrol_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/qc-patrol/run-now": {
+      "post": {
+        "tags": [
+          "系统"
+        ],
+        "summary": "立即执行一次数据质量巡检（UC5）",
+        "operationId": "run_qc_patrol_api_system_qc_patrol_run_now_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/audit-logs": {
       "get": {
         "tags": [
@@ -1004,6 +1042,197 @@
         }
       }
     },
+    "/api/forecasts/{run_id}/issue": {
+      "post": {
+        "tags": [
+          "M2/M3/M5 预报流水线"
+        ],
+        "summary": "复核签发预报产品（UC2 值班长签发）",
+        "operationId": "issue_forecast_api_forecasts__run_id__issue_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecasts/{run_id}/publish": {
+      "post": {
+        "tags": [
+          "M2/M3/M5 预报流水线"
+        ],
+        "summary": "发布预报产品（UC2 未签发不可发布）",
+        "operationId": "publish_forecast_api_forecasts__run_id__publish_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecasts/{run_id}/product": {
+      "get": {
+        "tags": [
+          "M2/M3/M5 预报流水线"
+        ],
+        "summary": "查看预报产品（UC2 结果+签发人+时间）",
+        "operationId": "get_product_api_forecasts__run_id__product_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecasts/{run_id}/error-analysis": {
+      "get": {
+        "tags": [
+          "M2/M3/M5 预报流水线"
+        ],
+        "summary": "复盘误差分析，可导出 CSV（UC3）",
+        "operationId": "error_analysis_api_forecasts__run_id__error_analysis_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(json|csv)$",
+              "default": "json",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/alerts": {
       "get": {
         "tags": [
@@ -1120,6 +1349,165 @@
         ],
         "summary": "确认预警",
         "operationId": "ack_alert_api_alerts__alert_id__ack_post",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/qc-alerts": {
+      "get": {
+        "tags": [
+          "UC5 数据质量巡检"
+        ],
+        "summary": "数据质量告警列表",
+        "operationId": "list_qc_alerts_api_qc_alerts_get",
+        "parameters": [
+          {
+            "name": "unacked_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Unacked Only"
+            }
+          },
+          {
+            "name": "dataset_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dataset Code"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/qc-alerts/{alert_id}": {
+      "get": {
+        "tags": [
+          "UC5 数据质量巡检"
+        ],
+        "summary": "数据质量告警详情",
+        "operationId": "get_qc_alert_api_qc_alerts__alert_id__get",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/qc-alerts/{alert_id}/ack": {
+      "post": {
+        "tags": [
+          "UC5 数据质量巡检"
+        ],
+        "summary": "确认数据质量告警",
+        "operationId": "ack_qc_alert_api_qc_alerts__alert_id__ack_post",
         "parameters": [
           {
             "name": "alert_id",
@@ -1402,6 +1790,40 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "IssueRequest": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Actor",
+            "description": "签发人（值班长）"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "actor"
+        ],
+        "title": "IssueRequest"
+      },
+      "PublishRequest": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Actor",
+            "default": "值班长"
+          }
+        },
+        "type": "object",
+        "title": "PublishRequest"
       },
       "ReplayRequest": {
         "properties": {

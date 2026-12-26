@@ -70,7 +70,7 @@
         <div class="card">
           <div class="card-head">
             <h3>需求覆盖对照</h3>
-            <span class="muted">必做 M1–M5 · 选做 O1–O4</span>
+            <span class="muted">用例 UC1–UC5 · 必做 M1–M5 · 选做 O1–O4</span>
           </div>
           <div class="feature-grid" id="featureGrid"></div>
         </div>
@@ -85,6 +85,7 @@
           </div>
           <div class="head-actions">
             <input type="file" id="uploadInput" accept=".csv" hidden>
+            <button class="btn ghost" data-act="qc-patrol">立即质控巡检</button>
             <button class="btn ghost" data-act="upload-dataset">上传 CSV</button>
             <button class="btn" data-act="ingest-golden">导入黄金数据集</button>
           </div>
@@ -104,7 +105,7 @@
         <div class="section-head">
           <div>
             <h2>预报方案管理</h2>
-            <p>参数集版本化：修改参数自动生成新版本，历史可追溯</p>
+            <p>参数集版本化：修改参数自动生成新版本，激活历史版本即可随时回滚</p>
           </div>
           <div class="head-actions">
             <button class="btn" data-act="scheme-new">新建方案</button>
@@ -161,7 +162,7 @@
           <div class="table-wrap">
             <table id="runTable"><thead><tr>
               <th class="w-check"></th><th>#</th><th>数据集</th><th>方案</th><th>类型</th>
-              <th>方式</th><th>洪峰</th><th>等级</th><th>DC</th><th>校正</th><th>时间</th><th>操作</th>
+              <th>方式</th><th>签发</th><th>洪峰</th><th>等级</th><th>DC</th><th>校正</th><th>时间</th><th>操作</th>
             </tr></thead><tbody></tbody></table>
           </div>
         </div>
@@ -184,16 +185,26 @@
         <div class="section-head">
           <div>
             <h2>预警中心</h2>
-            <p>按警戒 500 m³/s、保证 900 m³/s 自动判别并推送</p>
+            <p>洪水预警在预报签发发布后推送；数据质量异常由巡检自动告警值班群</p>
           </div>
           <div class="head-actions">
+            <button class="btn ghost" data-act="qc-patrol">立即质控巡检</button>
             <button class="btn ghost" data-act="refresh">刷新</button>
           </div>
         </div>
         <div class="card">
+          <div class="card-head"><h3>洪水预警</h3><span class="muted">超警判别 · 签发发布后对外推送 · 确认闭环</span></div>
           <div class="table-wrap">
             <table id="alertTable"><thead><tr>
               <th>等级</th><th>数据集</th><th>洪峰/概率</th><th>消息</th><th>通道</th><th>时间</th><th>状态</th><th>操作</th>
+            </tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+        <div class="card" style="margin-top:18px">
+          <div class="card-head"><h3>数据质量巡检告警</h3><span class="muted">入库即时检查 + 每 5 分钟定时巡检</span></div>
+          <div class="table-wrap">
+            <table id="qcAlertTable"><thead><tr>
+              <th>数据集</th><th>异常数</th><th>消息</th><th>来源</th><th>通道</th><th>时间</th><th>状态</th><th>操作</th>
             </tr></thead><tbody></tbody></table>
           </div>
         </div>

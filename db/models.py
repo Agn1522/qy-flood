@@ -115,6 +115,14 @@ class ForecastRun(Base):
     correction_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     correction_window: Mapped[int] = mapped_column(Integer, default=0)
     ensemble_members: Mapped[int] = mapped_column(Integer, default=0)
+    # UC2 产品签发：pending（待签发）→ issued（已签发，产品生成）→ published（已发布）
+    issue_status: Mapped[str] = mapped_column(String(16), default='pending')
+    issued_by: Mapped[str] = mapped_column(String(64), default='')
+    issued_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    issue_note: Mapped[str] = mapped_column(Text, default='')
+    product_no: Mapped[str] = mapped_column(String(64), default='')
+    published_by: Mapped[str] = mapped_column(String(64), default='')
+    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     input_hash: Mapped[str] = mapped_column(String(64), default='')
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
     lead_metrics: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -168,11 +176,35 @@ class Alert(Base):
     message: Mapped[str] = mapped_column(Text, default='')
     channel: Mapped[str] = mapped_column(String(32), default='console')
     delivery: Mapped[str] = mapped_column(String(32), default='logged')
+    # UC2：内部预警在签发前仅入库留痕，签发并发布后才标记为已发布并对外推送
+    published: Mapped[bool] = mapped_column(Boolean, default=False)
+    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local, index=True)
     acked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     ack_by: Mapped[str] = mapped_column(String(64), default='')
 
     run: Mapped['ForecastRun'] = relationship(back_populates='alerts')
+
+
+class QcAlert(Base):
+    """UC5 数据质量巡检告警：缺测/负值/越界/乱序自动通知值班人员。"""
+    __tablename__ = 'qc_alerts'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset_id: Mapped[int] = mapped_column(ForeignKey('datasets.id', ondelete='CASCADE'),
+                                            index=True)
+    dataset_code: Mapped[str] = mapped_column(String(64), default='', index=True)
+    issues_total: Mapped[int] = mapped_column(Integer, default=0)
+    flagged_steps: Mapped[int] = mapped_column(Integer, default=0)
+    by_type: Mapped[dict] = mapped_column(JSON, default=dict)
+    signature: Mapped[str] = mapped_column(String(64), default='', index=True)
+    message: Mapped[str] = mapped_column(Text, default='')
+    channel: Mapped[str] = mapped_column(String(32), default='console')
+    delivery: Mapped[str] = mapped_column(String(32), default='logged')
+    source: Mapped[str] = mapped_column(String(16), default='ingest')  # ingest/scheduled/manual
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now_local, index=True)
+    acked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    ack_by: Mapped[str] = mapped_column(String(64), default='')
 
 
 class AuditLog(Base):

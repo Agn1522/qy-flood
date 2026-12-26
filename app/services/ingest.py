@@ -200,6 +200,9 @@ def ingest_dataframe(db: Session, df: pd.DataFrame, code: str, name: str | None 
                object_id=str(ds.id),
                detail={'code': code, 'n_steps': len(cleaned), 'qc': summary},
                commit=False)
+    # UC5：入库即时质控巡检，发现异常立即告警值班人员（数秒内完成，满足 5 min 内告警）
+    from app.services import qc as qc_svc
+    qc_svc.raise_if_needed(db, ds, source='ingest', actor=actor)
     if commit:
         db.commit()
         db.refresh(ds)

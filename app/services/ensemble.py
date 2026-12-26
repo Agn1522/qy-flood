@@ -64,7 +64,7 @@ def create_ensemble(db: Session, dataset_id: int, scheme_id: Optional[int] = Non
         kind='ensemble', mode=mode, ensemble_members=len(scenarios),
         correction_enabled=bool(correction_enabled), correction_window=window,
         input_hash=snapshot['series_hash'], snapshot=jsonable(snapshot),
-        status='running', operator=operator, note=note,
+        status='running', issue_status='pending', operator=operator, note=note,
         created_at=now_local(), finished_at=now_local(),
     )
     db.add(run)

@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 from sqlalchemy import select
 
 from app import config
@@ -19,6 +20,7 @@ from db.session import SessionLocal
 logger = logging.getLogger('qy.scheduler')
 _scheduler = BackgroundScheduler(timezone='Asia/Shanghai')
 JOB_ID = 'daily-forecast'
+QC_JOB_ID = 'qc-patrol'
 
 
 def scheduled_job(db) -> Optional[ForecastRun]:
@@ -50,9 +52,32 @@ def _tick() -> None:
         db.close()
 
 
+def _qc_tick() -> None:
+    """UC5 定时质控巡检：扫描全部数据集，发现缺测/异常即告警。"""
+    from app.services import qc as qc_svc
+
+    db = SessionLocal()
+    try:
+        result = qc_svc.patrol(db, actor='qc-patrol', source='scheduled')
+        logger.info('定时质控巡检完成：扫描 %s 个数据集，新增告警 %s 条',
+                    result['scanned'], result['created_count'])
+    except Exception:  # noqa: BLE001
+        logger.exception('定时质控巡检失败')
+        db.rollback()
+    finally:
+        db.close()
+
+
+def run_qc_patrol_now(db) -> Dict[str, Any]:
+    """手动触发一次质控巡检（供系统接口与演示使用）。"""
+    from app.services import qc as qc_svc
+
+    return qc_svc.patrol(db, actor='qc-patrol', source='manual')
+
+
 def start_scheduler() -> None:
     if not config.SCHEDULER_ENABLED:
-        logger.info('定时起报已关闭（QY_SCHEDULER_ENABLED=0）')
+        logger.info('定时起报与质控巡检已关闭（QY_SCHEDULER_ENABLED=0）')
         return
     if _scheduler.running:
         return
@@ -61,14 +86,33 @@ def start_scheduler() -> None:
         id=JOB_ID, replace_existing=True, name='每日定时起报',
         misfire_grace_time=3600, coalesce=True, max_instances=1,
     )
+    if config.QC_PATROL_ENABLED:
+        _scheduler.add_job(
+            _qc_tick, IntervalTrigger(minutes=config.QC_PATROL_MINUTES),
+            id=QC_JOB_ID, replace_existing=True, name='数据质量定时巡检',
+            misfire_grace_time=300, coalesce=True, max_instances=1,
+        )
     _scheduler.start()
-    logger.info('定时起报已启动：每天 %02d:%02d（Asia/Shanghai）',
-                config.SCHEDULER_HOUR, config.SCHEDULER_MINUTE)
+    logger.info('定时起报已启动：每天 %02d:%02d（Asia/Shanghai）；质控巡检每 %s 分钟',
+                config.SCHEDULER_HOUR, config.SCHEDULER_MINUTE, config.QC_PATROL_MINUTES)
 
 
 def shutdown_scheduler() -> None:
     if _scheduler.running:
         _scheduler.shutdown(wait=False)
+
+
+def qc_patrol_status() -> Dict[str, Any]:
+    job = _scheduler.get_job(QC_JOB_ID) if _scheduler.running else None
+    next_run = job.next_run_time if job is not None else None
+    return {
+        'enabled': bool(config.SCHEDULER_ENABLED and config.QC_PATROL_ENABLED),
+        'running': bool(job is not None),
+        'job_id': QC_JOB_ID,
+        'interval_minutes': config.QC_PATROL_MINUTES,
+        'next_run_time': next_run.strftime('%Y-%m-%d %H:%M:%S') if next_run else None,
+        'checked_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+    }
 
 
 def scheduler_status() -> Dict[str, Any]:
@@ -82,5 +126,6 @@ def scheduler_status() -> Dict[str, Any]:
         'next_run_time': next_run.strftime('%Y-%m-%d %H:%M:%S') if next_run else None,
         'dataset': config.AUTO_DATASET_CODE,
         'correction_window': config.AUTO_CORRECTION_WINDOW,
+        'qc_patrol': qc_patrol_status(),
         'checked_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
